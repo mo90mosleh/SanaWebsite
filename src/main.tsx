@@ -1515,11 +1515,11 @@ function App() {
                 <CheckoutAddresses customer={customer} selected={delivery} onSelect={setDeliveryId} onSave={a=>{const ok=mutate(s=>D.saveAddress(s,cid,a));if(ok){setDeliveryId(a.id);setToast('آدرس ذخیره و برای تحویل انتخاب شد')}return ok}}/>
               </div>
               <div className="card">
-                <ShippingPicker address={delivery} value={shippingChoice} onChange={setShippingChoice}/>
                 <DeliveryPicker
                   value={deliverySchedule}
                   onChange={setDeliverySchedule}
                 />
+                <ShippingPicker address={delivery} value={shippingChoice} onChange={setShippingChoice}/>
 
 
                 <div className="line">
