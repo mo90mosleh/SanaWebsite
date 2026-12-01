@@ -1,3 +1,4 @@
+import {AddressTable} from './AddressTable';
 import { useState } from "react";
 import { MapPin, Plus, Pencil, Trash2, Check } from "lucide-react";
 import * as D from "./domain";
@@ -84,60 +85,7 @@ export function Profile({
           </button>
         </div>
         {!customer.addresses?.length && <p>هنوز آدرسی ثبت نشده است.</p>}
-        <div className="saved-addresses">
-          {customer.addresses?.map((a) => (
-            <article key={a.id} className="address-card">
-              <div className="row">
-                <h3>
-                  <MapPin size={17} />
-                  {a.label}
-                </h3>
-                {a.isDefault && (
-                  <span className="badge confirmed">پیش‌فرض</span>
-                )}
-              </div>
-              <p>{D.formatAddress(a)}</p>
-              <small>
-                {a.recipient} · <bdi>{a.phone}</bdi>
-                {a.postalCode && (
-                  <>
-                    {" "}
-                    · کد پستی <bdi>{a.postalCode}</bdi>
-                  </>
-                )}
-              </small>
-              <div className="actions">
-                <button className="link" onClick={() => setEditing({ ...a })}>
-                  <Pencil size={14} />
-                  ویرایش آدرس
-                </button>
-                <button
-                  className="link"
-                  onClick={() => {
-                    if (
-                      confirm(
-                        "این آدرس حذف شود؟ سفارش‌های قبلی نشانی خود را حفظ می‌کنند.",
-                      )
-                    )
-                      onDelete(a.id);
-                  }}
-                >
-                  <Trash2 size={14} />
-                  حذف آدرس
-                </button>
-                {!a.isDefault && (
-                  <button
-                    className="link"
-                    onClick={() => onAddress({ ...a, isDefault: true })}
-                  >
-                    <Check size={14} />
-                    پیش‌فرض شود
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+        <AddressTable addresses={customer.addresses||[]} onEdit={a=>setEditing({...a})} onDelete={a=>{if(confirm("این آدرس حذف شود؟ سفارش‌های قبلی نشانی خود را حفظ می‌کنند."))onDelete(a.id)}} onDefault={a=>onAddress({...a,isDefault:true})}/>
         {editing && (
           <AddressEditor value={editing} onChange={setEditing} isExisting={customer.addresses?.some(a=>a.id===editing.id)} onSave={a=>{if(onAddress(a))setEditing(null)}} onCancel={()=>setEditing(null)}/>
         )}

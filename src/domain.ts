@@ -1,3 +1,5 @@
+import {validateShipping,type ShippingChoice} from './shipping';
+import {validateAttachments,type TicketAttachment} from './ticketAttachments';
 import { buildCatalog, migrateCatalog } from './catalog-data';
 import {
   firstAvailableDelivery,
@@ -78,6 +80,7 @@ export type Order = {
   payment: "unpaid" | "failed" | "paid";
   shipping: "waiting" | "preparing" | "sent" | "delivered";
   deliveredAt?: string;
+  shippingChoice?: ShippingChoice;
   deliveryAddress?: SavedAddress;
   deliverySchedule?: DeliverySchedule;
   note: string;
@@ -99,7 +102,7 @@ export type Ticket = {
   device?: Pick<Device, "id" | "model" | "serial">;
   customer: string;
   title: string;
-  messages: { text: string; by: string; time: string }[];
+  messages: { text: string; by: string; time: string; attachments?:TicketAttachment[] }[];
 };
 export type State = {
   version: 1;
@@ -361,6 +364,7 @@ export function createOrder(
   key: string,
   addressId?: string,
   schedule?: DeliverySchedule,
+  shippingChoice?: ShippingChoice,
 ) {
   const existing = s.orders.find((o) => o.key === key);
   if (existing) return existing;
@@ -374,6 +378,7 @@ export function createOrder(
       : undefined);
   if (addressId && !chosen) throw Error("نشانی تحویل انتخاب‌شده پیدا نشد");
   if (!chosen) throw Error("ابتدا یک نشانی تحویل در آدرس‌های من ثبت کنید");
+  const shipment=shippingChoice?validateShipping(shippingChoice,chosen):undefined;
   const lines = Object.entries(cart)
     .filter(([, q]) => q > 0)
     .map(([id, qty]) => {
@@ -396,6 +401,7 @@ export function createOrder(
     payment: "unpaid",
     shipping: "waiting",
     note: "",
+    shippingChoice:shipment,
     deliverySchedule: { ...schedule! },
   };
   if (chosen) o.deliveryAddress = { ...chosen };
@@ -774,6 +780,7 @@ export function replyToTicket(
   role: "admin" | "customer",
   cid: string,
   text: string,
+  attachments:TicketAttachment[]=[],
 ) {
   const ticket = s.tickets.find((t) => t.id === id);
   if (
@@ -785,7 +792,9 @@ export function replyToTicket(
     throw Error("این تیکت در دسترس نیست");
   text = text.trim();
   if (!text || text.length > 2000) throw Error("متن پاسخ معتبر وارد کنید");
+  const files=validateAttachments(attachments);
   ticket.messages.push({
+    ...(files.length?{attachments:files}:{}),
     text,
     by: role === "admin" ? "سانا" : "مرکز",
     time: new Date().toISOString(),

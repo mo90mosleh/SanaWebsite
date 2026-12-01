@@ -1,3 +1,4 @@
+import {readAttachments} from './ticketAttachments';
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronLeft, LifeBuoy, Plus, Send, X } from "lucide-react";
 import * as D from "./domain";
@@ -18,6 +19,7 @@ export function TicketsPanel({
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [compose, setCompose] = useState(false);
+  const [sending,setSending]=useState(false);
   const conversation = useRef<HTMLElement>(null);
   const tickets = state.tickets.filter(
     (t) => admin || t.customer === customer.id,
@@ -280,16 +282,20 @@ export function TicketsPanel({
                     }).format(new Date(message.time))}
                   </time>
                 </div>
-                <p>{message.text}</p>
+                <p>{message.text}</p>{message.attachments?.map((file,j)=><a className="ticket-attachment" key={j} href={file.data} download={file.name}>📎 {file.name} ({Math.ceil(file.size/1024).toLocaleString('fa-IR')} کیلوبایت)</a>)}
               </div>
             ))}
           </div>
           <form
             className="ticket-reply"
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               const form = e.currentTarget;
+              if(sending)return;
+              setSending(true);
+              try {
               const text = String(new FormData(form).get("reply"));
+              const files=await readAttachments(Array.from((form.elements.namedItem("attachments") as HTMLInputElement).files||[]));
               if (
                 mutate((s) =>
                   D.replyToTicket(
@@ -298,12 +304,14 @@ export function TicketsPanel({
                     admin ? "admin" : "customer",
                     customer.id,
                     text,
+                    files,
                   ),
                 )
               ) {
                 form.reset();
                 notify("پاسخ ثبت شد");
               }
+              } catch(error){notify(error instanceof Error?error.message:"خواندن پیوست انجام نشد")} finally{setSending(false)}
             }}
           >
             <label>
@@ -316,9 +324,10 @@ export function TicketsPanel({
                 placeholder="پاسخ یا اطلاعات تکمیلی…"
               />
             </label>
-            <button>
+            <label>پیوست فایل<input name="attachments" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf,.txt,.docx,.xlsx"/><small>حداکثر ۳ فایل؛ هر فایل ۵۱۲ کیلوبایت و مجموع ۱ مگابایت.</small></label>
+            <button disabled={sending}>
               <Send size={17} />
-              ثبت پاسخ
+              {sending?"در حال ثبت…":"ثبت پاسخ"}
             </button>
           </form>
         </article>

@@ -1,3 +1,5 @@
+import {ShippingPicker} from './ShippingPicker';
+import {shippingAllowed,shippingLabels,type ShippingChoice} from './shipping';
 import {CatalogFilters} from './CatalogFilters';
 import {CheckoutAddresses} from './CheckoutAddresses';
 import {ExtraSupplyFilters,SupplySort,emptySupplyFilters,matchesSupplyFilters,sortedSupplies} from './SupplyFilters';
@@ -35,6 +37,7 @@ import { assetPath } from "./assets";
 import React, { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  X,
   ArrowLeft,
   ArrowUpLeft,
   LayoutDashboard,
@@ -100,6 +103,7 @@ function App() {
     () => localStorage.getItem("sana-sidebar-collapsed") === "true",
   );
   const [deliveryId, setDeliveryId] = useState("");
+  const [shippingChoice,setShippingChoice]=useState<ShippingChoice>({mode:"postal"});
   const [deliverySchedule, setDeliverySchedule] = useState(
     firstAvailableDelivery,
   );
@@ -254,6 +258,7 @@ function App() {
     customer.addresses?.find((a) => a.id === deliveryId) ||
     customer.addresses?.find((a) => a.isDefault) ||
     customer.addresses?.[0];
+  useEffect(()=>{if(!shippingAllowed(shippingChoice.mode,delivery))setShippingChoice({mode:"postal"})},[delivery?.city,shippingChoice.mode]);
   function place() {
     if (
       mutate((s) => {
@@ -265,6 +270,7 @@ function App() {
           checkoutKey,
           delivery?.id,
           deliverySchedule,
+          shippingChoice,
         );
       })
     ) {
@@ -417,6 +423,7 @@ function App() {
                       </td>
                     </tr>
                   )}
+                  {o.shippingChoice&&<tr><th scope="row">روش ارسال</th><td>{shippingLabels[o.shippingChoice.mode]}{o.shippingChoice.carrier&&" · "+o.shippingChoice.carrier}{o.shippingChoice.mode==='freight'&&<small className="shipping-date-note">تاریخ انتخابی، تاریخ تحویل به باربری می‌باشد.</small>}</td></tr>}
                   {o.deliveryAddress && (
                     <>
                       <tr>
@@ -486,13 +493,13 @@ function App() {
             {o.note && <p className="notice">توضیح فروش: {o.note}</p>}
             {o.status === "pending" && (
               <button
-                className="link cancel-order"
+                className="secondary cancel-order"
                 onClick={() => {
                   if (confirm("این سفارش در انتظار بررسی لغو شود؟"))
                     mutate((s) => D.cancelOrder(s, o.id));
                 }}
               >
-                لغو سفارش در انتظار بررسی
+                <X size={17} className="cancel-icon"/> لغو سفارش در انتظار بررسی
               </button>
             )}
             {!admin &&
@@ -517,7 +524,7 @@ function App() {
               )}
             {!admin && (
               <button className="secondary" onClick={() => repeat(o)}>
-                سفارش مجدد با قیمت فعلی
+                <RefreshCw size={17} className="reorder-icon"/> سفارش مجدد با قیمت فعلی
               </button>
             )}
             {admin && o.method === "credit" && o.status === "pending" && (
@@ -1063,9 +1070,7 @@ function App() {
           >
             مشاهده سایر کیت‌ها <ArrowLeft size={18} />
           </button>
-          <button disabled={!count} onClick={() => go("/customer/cart")}>
-            نهایی‌سازی سفارش <ShoppingBag size={18} />
-          </button>
+
         </div>
       </section>
     );
@@ -1177,7 +1182,7 @@ function App() {
                       </thead>
                       <tbody>
                         {orders.slice(0, 5).map((o) => (
-                          <tr key={o.id}>
+                          <React.Fragment key={o.id}><tr>
                             <td>
                               <bdi>{o.id}</bdi>
                             </td>
@@ -1196,14 +1201,12 @@ function App() {
                                 جزئیات و پیگیری
                               </button>
                             </td>
-                          </tr>
+                          </tr>{selected===o.id&&<tr className="inline-order-details"><td colSpan={5}>{OrderCard({o})}</td></tr>}</React.Fragment>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  {selected &&
-                    orders.find((o) => o.id === selected) &&
-                    OrderCard({ o: orders.find((o) => o.id === selected)! })}
+
                 </>
               )}
               {!orders.length && <Empty>هنوز سفارشی ندارید.</Empty>}
@@ -1512,15 +1515,12 @@ function App() {
                 <CheckoutAddresses customer={customer} selected={delivery} onSelect={setDeliveryId} onSave={a=>{const ok=mutate(s=>D.saveAddress(s,cid,a));if(ok){setDeliveryId(a.id);setToast('آدرس ذخیره و برای تحویل انتخاب شد')}return ok}}/>
               </div>
               <div className="card">
+                <ShippingPicker address={delivery} value={shippingChoice} onChange={setShippingChoice}/>
                 <DeliveryPicker
                   value={deliverySchedule}
                   onChange={setDeliverySchedule}
                 />
-                <h2>روش پرداخت</h2><div className="method chosen">پرداخت آنلاین</div>
-                <div className="line">
-                  <span>جمع پایه</span>
-                  <strong>{D.money(base)}</strong>
-                </div>
+
 
                 <div className="line">
                   <strong>مبلغ نهایی</strong>
@@ -1532,7 +1532,7 @@ function App() {
                   پس از ثبت سفارش، نتیجه پرداخت را انتخاب کنید.
                 </p>
                 <button className="full" onClick={place} disabled={!delivery}>
-                  ثبت سفارش و پرداخت
+                  ثبت سفارش و پرداخت آنلاین
                   <ArrowLeft size={16} />
                 </button>
               </div>
